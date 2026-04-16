@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Avatar Streamer — Admin</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        background: #101114;
+        color: #eee;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        padding: 24px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 20px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .card {
+        background: #17191e;
+        border: 1px solid #2a2d34;
+        border-radius: 14px;
+        padding: 18px;
+      }
+      h1 { font-size: 20px; margin: 0 0 18px; }
+      h2 { font-size: 15px; margin: 0 0 12px; text-transform: uppercase; color: #9ad1ff; letter-spacing: 0.06em; }
+      label { display: block; font-size: 12px; color: #aaa; margin: 10px 0 4px; }
+      input[type="text"], input[type="password"], input[type="file"], textarea {
+        width: 100%;
+        box-sizing: border-box;
+        background: #0e1013;
+        border: 1px solid #2a2d34;
+        color: #eee;
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      textarea { resize: vertical; min-height: 60px; }
+      button {
+        background: #4a8cff;
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 10px 16px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        margin-top: 10px;
+      }
+      button.secondary { background: #2a2d34; }
+      button:hover { opacity: 0.9; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .row > * { flex: 1; }
+      .muted { color: #888; font-size: 12px; margin-top: 10px; }
+      .status {
+        font-size: 12px;
+        margin-top: 10px;
+        padding: 8px 10px;
+        background: #0e1013;
+        border: 1px solid #2a2d34;
+        border-radius: 8px;
+        white-space: pre-wrap;
+        word-break: break-all;
+        max-height: 200px;
+        overflow: auto;
+      }
+      .status.ok { border-color: #2e5c3f; }
+      .status.err { border-color: #722; color: #ff9999; }
+      a { color: #9ad1ff; }
+    </style>
+  </head>
+  <body>
+    <h1>Avatar Streamer — Admin</h1>
+    <div class="grid">
+
+      <div class="card">
+        <h2>Credentials</h2>
+        <label>Upload password</label>
+        <input type="password" id="pw" placeholder="UPLOAD_PASSWORD" />
+        <div class="muted">
+          Saved in your browser only. Set <code>UPLOAD_PASSWORD</code> in the control server env.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Avatar Idle Video</h2>
+        <label>Upload mp4 / mov / webm (max 200 MB)</label>
+        <input type="file" id="avatarFile" accept="video/mp4,video/quicktime,video/webm" />
+        <button id="avatarUpload">Upload</button>
+        <div class="muted">
+          Use a short (3–10 s) loop of the avatar facing camera, neutral expression, mouth closed.
+          MuseTalk animates the mouth during TTS playback.
+        </div>
+        <div class="status" id="avatarStatus">Not uploaded yet.</div>
+      </div>
+
+      <div class="card">
+        <h2>Voice Reference (XTTS cloning)</h2>
+        <label>Upload wav / mp3 / m4a / ogg (10–20 s clean speech, max 25 MB)</label>
+        <input type="file" id="voiceFile" accept="audio/wav,audio/mpeg,audio/mp4,audio/ogg" />
+        <label>Reference transcript (what's being said in the clip)</label>
+        <textarea id="voiceRefText" placeholder="Exact transcript of the reference clip…"></textarea>
+        <button id="voiceUpload">Upload</button>
+        <div class="muted">
+          Only used when <code>TTS_ENGINE=xtts</code> on the worker. Piper ignores it.
+        </div>
+        <div class="status" id="voiceStatus">Not uploaded yet.</div>
+      </div>
+
+      <div class="card">
+        <h2>Chat simulator</h2>
+        <label>Viewer name</label>
+        <input type="text" id="chatName" value="Ivan" />
+        <label>Message</label>
+        <input type="text" id="chatText" placeholder="Hi Alina, how's the stream?" />
+        <div class="row">
+          <button id="chatSend">Send as viewer</button>
+          <button class="secondary" id="chatClear">Clear chat + memory</button>
+        </div>
+        <div class="status" id="chatStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>Gift simulator</h2>
+        <label>From</label>
+        <input type="text" id="giftName" value="Alex" />
+        <label>Gift</label>
+        <input type="text" id="giftItem" value="Rose" />
+        <button id="giftSend">Send gift</button>
+        <div class="status" id="giftStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>Avatar speak (bypass LLM)</h2>
+        <label>Text</label>
+        <textarea id="speakText" placeholder="Say exactly this phrase…"></textarea>
+        <button id="speakBtn">Speak</button>
+        <div class="muted">Runs TTS + lipsync via the GPU worker. Great for smoke-testing.</div>
+        <div class="status" id="speakStatus"></div>
+      </div>
+
+      <div class="card">
+        <h2>Health</h2>
+        <button id="healthBtn" class="secondary">Refresh</button>
+        <div class="status" id="healthStatus">press refresh…</div>
+      </div>
+
+    </div>
+
+    <script>
+      const PW_KEY = "avatar_streamer_pw";
+      const pw = document.getElementById("pw");
+      pw.value = localStorage.getItem(PW_KEY) || "";
+      pw.addEventListener("input", () => localStorage.setItem(PW_KEY, pw.value));
+
+      function setStatus(id, ok, text) {
+        const el = document.getElementById(id);
+        el.className = "status " + (ok ? "ok" : "err");
+        el.textContent = text;
+      }
+      function pretty(obj) { return JSON.stringify(obj, null, 2); }
+
+      async function uploadFile(file, url) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        return { ok: res.ok, body: await res.json().catch(() => ({})) };
+      }
+
+      // Avatar upload
+      document.getElementById("avatarUpload").onclick = async () => {
+        const file = document.getElementById("avatarFile").files[0];
+        if (!file) return setStatus("avatarStatus", false, "Pick a file first.");
+        const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
+        const url = `/api/upload/avatar?password=${encodeURIComponent(pw.value)}&ext=${ext}`;
+        setStatus("avatarStatus", true, `Uploading ${file.name}…`);
+        const { ok, body } = await uploadFile(file, url);
+        setStatus("avatarStatus", ok, pretty(body));
+      };
+
+      // Voice upload
+      document.getElementById("voiceUpload").onclick = async () => {
+        const file = document.getElementById("voiceFile").files[0];
+        const refText = document.getElementById("voiceRefText").value;
+        if (!file) return setStatus("voiceStatus", false, "Pick a file first.");
+        const ext = (file.name.split(".").pop() || "wav").toLowerCase();
+        const url = `/api/upload/voice?password=${encodeURIComponent(pw.value)}&ext=${ext}&refText=${encodeURIComponent(refText)}`;
+        setStatus("voiceStatus", true, `Uploading ${file.name}…`);
+        const { ok, body } = await uploadFile(file, url);
+        setStatus("voiceStatus", ok, pretty(body));
+      };
+
+      // Chat simulator
+      document.getElementById("chatSend").onclick = async () => {
+        const name = document.getElementById("chatName").value;
+        const text = document.getElementById("chatText").value;
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, text }),
+        });
+        setStatus("chatStatus", res.ok, pretty(await res.json()));
+      };
+      document.getElementById("chatClear").onclick = async () => {
+        const res = await fetch("/api/chat/clear", { method: "POST" });
+        setStatus("chatStatus", res.ok, "Cleared");
+      };
+
+      // Gift simulator
+      document.getElementById("giftSend").onclick = async () => {
+        const name = document.getElementById("giftName").value;
+        const giftName = document.getElementById("giftItem").value;
+        const res = await fetch("/api/gift", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, giftName }),
+        });
+        setStatus("giftStatus", res.ok, pretty(await res.json()));
+      };
+
+      // Avatar speak (bypass LLM)
+      document.getElementById("speakBtn").onclick = async () => {
+        const text = document.getElementById("speakText").value;
+        if (!text.trim()) return setStatus("speakStatus", false, "Enter some text");
+        const res = await fetch("/api/speak", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        setStatus("speakStatus", res.ok, pretty(await res.json()));
+      };
+
+      // Health
+      document.getElementById("healthBtn").onclick = async () => {
+        const res = await fetch("/health");
+        setStatus("healthStatus", res.ok, pretty(await res.json()));
+      };
+      document.getElementById("healthBtn").click();
+    </script>
+  </body>
+</html>

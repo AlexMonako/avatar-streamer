@@ -1,0 +1,64 @@
+# Full stack: Node.js control server + Python GPU worker.
+#
+# Intended to run on a single host that has an NVIDIA GPU and the
+# nvidia-container-toolkit installed. The control server stays cheap on
+# CPU, the worker uses the GPU.
+#
+# Quick start:
+#   cp .env.example .env        # fill in GROQ_API_KEY, UPLOAD_PASSWORD, WORKER_TOKEN
+#   docker compose build
+#   docker compose up -d
+#   docker compose exec worker bash /app/download_weights.sh   # first run only
+#
+# OBS browser source: http://<host>:3000/
+# Admin / chat sim:   http://<host>:3000/admin.html
+
+services:
+  control:
+    build: { context: ., dockerfile: Dockerfile.control }
+    image: avatar-streamer-control
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      STREAMER_NAME: "${STREAMER_NAME:-Alina}"
+      UPLOAD_PASSWORD: "${UPLOAD_PASSWORD:-change_me}"
+      WORKER_URL: "http://worker:8000"
+      WORKER_TOKEN: "${WORKER_TOKEN:-}"
+    volumes:
+      - assets:/app/assets
+      - logs:/app/logs
+    depends_on:
+      - worker
+
+  worker:
+    build: { context: ./worker }
+    image: avatar-streamer-worker
+    restart: unless-stopped
+    environment:
+      WORKER_TOKEN: "${WORKER_TOKEN:-}"
+      TTS_ENGINE: "${TTS_ENGINE:-piper}"
+      PIPER_DEFAULT_LANG: "${PIPER_DEFAULT_LANG:-ru}"
+      WORKER_PUBLIC_BASE_URL: "http://worker:8000"
+    volumes:
+      - worker-data:/data
+      - worker-models:/models
+      - musetalk-weights:/opt/MuseTalk/models
+    # GPU access via the Compose "reserve GPU" syntax. Requires the
+    # nvidia-container-toolkit on the host.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  assets:
+  logs:
+  worker-data:
+  worker-models:
+  musetalk-weights:

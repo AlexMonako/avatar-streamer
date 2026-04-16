@@ -1,0 +1,19 @@
+# FastAPI + server
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
+pydantic==2.9.2
+python-multipart==0.0.12
+httpx==0.27.2
+
+# TTS — Piper (CPU, fast, free). Pinned to a version that ships Linux wheels.
+piper-tts==1.2.0
+
+# TTS — Coqui XTTS v2 (GPU, voice-cloning). Optional: enabled when
+# ENGINE=xtts. Installed always so the image stays self-contained.
+# Note: coqui-tts pulls torch; the Dockerfile uses a CUDA base so torch
+# installed here uses GPU automatically.
+coqui-tts==0.24.2
+
+# Audio utilities
+soundfile==0.12.1
+numpy==1.26.4

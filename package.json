@@ -1,0 +1,24 @@
+{
+  "name": "avatar-streamer",
+  "version": "0.1.0",
+  "description": "Custom real-time avatar that reacts to Tango Live chat (Groq LLM + fal.ai F5-TTS + MuseTalk lipsync)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "lint": "eslint ."
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fal-ai/client": "^1.6.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.14.0"
+  }
+}

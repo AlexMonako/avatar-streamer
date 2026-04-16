@@ -1,0 +1,20 @@
+# Node.js control server: Express + WebSocket + Groq orchestration.
+# No GPU needed — runs on any host in the same docker network as the worker.
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Install deps first for better caching.
+COPY package.json package-lock.json* ./
+RUN npm install --omit=dev
+
+# App source (services/ + server.js + public/ + config.json).
+COPY server.js config.json ./
+COPY services ./services
+COPY public ./public
+COPY assets ./assets
+
+RUN mkdir -p /app/logs /app/assets
+
+EXPOSE 3000
+CMD ["node", "server.js"]

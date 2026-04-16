@@ -1,0 +1,7 @@
+node_modules/
+.env
+logs/
+assets/avatar.*
+assets/voice-ref.*
+!assets/.gitkeep
+.DS_Store
